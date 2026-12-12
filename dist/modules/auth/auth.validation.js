@@ -33,29 +33,57 @@ var __importStar = (this && this.__importStar) || (function () {
     };
 })();
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.signUpSchema = void 0;
+exports.resetPasswordSchema = exports.logoutSchema = exports.googleSchema = exports.loginSchema = exports.emailOnlySchema = exports.confirmEmailSchema = exports.signUpSchema = void 0;
 const z = __importStar(require("zod"));
 const user_enum_1 = require("../../common/enum/user.enum");
+const generalFields_1 = require("../../common/utils/generalFields");
 exports.signUpSchema = {
     body: z
         .strictObject({
         fName: z.string().min(3).max(20).trim(),
         lName: z.string().min(3).max(20).trim(),
-        email: z.string().email(),
-        password: z
-            .string()
-            .regex(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[\W_]).{8,}$/),
+        email: generalFields_1.generalFields.email,
+        password: generalFields_1.generalFields.password,
         cPassword: z.string(),
         gender: z.enum(user_enum_1.GenderEnum).optional(),
-        phone: z.string(),
+        phone: z
+            .string()
+            .regex(/^\+?\d{10,15}$/, "invalid phone")
+            .optional(),
     })
-        .superRefine((val, ctx) => {
-        if (val.password !== val.cPassword) {
-            ctx.addIssue({
-                code: "custom",
-                message: "password and confirm password must be the same",
-                origin: ["cPassword"],
-            });
-        }
+        .refine((val) => val.password === val.cPassword, {
+        message: "password and confirm password must be the same",
+        path: ["cPassword"],
+    }),
+};
+exports.confirmEmailSchema = {
+    body: z.strictObject({ email: generalFields_1.generalFields.email, otp: generalFields_1.generalFields.otp }),
+};
+exports.emailOnlySchema = {
+    body: z.strictObject({ email: generalFields_1.generalFields.email }),
+};
+exports.loginSchema = {
+    body: z.strictObject({
+        email: generalFields_1.generalFields.email,
+        password: z.string().min(1),
+    }),
+};
+exports.googleSchema = {
+    body: z.strictObject({ idToken: z.string().min(1) }),
+};
+exports.logoutSchema = {
+    query: z.object({ flag: z.enum(user_enum_1.LogoutEnum).optional() }),
+};
+exports.resetPasswordSchema = {
+    body: z
+        .strictObject({
+        email: generalFields_1.generalFields.email,
+        otp: generalFields_1.generalFields.otp,
+        password: generalFields_1.generalFields.password,
+        cPassword: z.string(),
+    })
+        .refine((val) => val.password === val.cPassword, {
+        message: "password and confirm password must be the same",
+        path: ["cPassword"],
     }),
 };

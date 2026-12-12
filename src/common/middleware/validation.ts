@@ -1,22 +1,34 @@
-import { Request, Response, NextFunction } from "express";
-import { ZodType } from "zod";
-import { partial } from "./../../../node_modules/zod/v4/mini/schemas";
+import { type Request, type Response, type NextFunction } from "express";
+import { type ZodType } from "zod";
 import { AppError } from "../utils/globalErrorHandling";
-type reqType = keyof Request;
-type schemaType = Partial<Record<reqType, ZodType>>;
-export const validation = (schema: schemaType) => {
-  return async (req: Request, res: Response, next: NextFunction) => {
-    const ResultError = [];
-    for (const key of Object.keys(schema) as reqType[]) {
-      if (!schema[key]) continue;
-      const result = schema[key].safeParse(req[key]);
+
+type ReqKey = "body" | "params" | "query" | "headers";
+export type SchemaType = Partial<Record<ReqKey, ZodType>>;
+
+export const validation = (schema: SchemaType) => {
+  return (req: Request, res: Response, next: NextFunction) => {
+    const errors: { key: ReqKey; path: string; message: string }[] = [];
+
+    for (const key of Object.keys(schema) as ReqKey[]) {
+      const result = schema[key]!.safeParse(req[key]);
       if (!result.success) {
-        ResultError.push(result.error.message);
+        for (const issue of result.error.issues) {
+          errors.push({
+            key,
+            path: issue.path.join("."),
+            message: issue.message,
+          });
+        }
+      } else if (key !== "headers") {
+        Object.defineProperty(req, key, {
+          value: result.data,
+          writable: true,
+          configurable: true,
+        });
       }
     }
-    if (ResultError.length > 0) {
-      throw new AppError(JSON.parse(ResultError.join(",")), 400);
-    }
+
+    if (errors.length) throw new AppError("validation error", 400, errors);
     next();
   };
 };
